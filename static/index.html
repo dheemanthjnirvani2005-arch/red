@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Red Pen — AI Maths Tutor (Class 10)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+    crossorigin="anonymous"
+  />
+  <script
+    defer
+    src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+    crossorigin="anonymous"
+  ></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --paper-bg: #faf9f6;
+      --surface: #ffffff;
+      --ink-primary: #18181b;
+      --ink-secondary: #52525b;
+      --border-hairline: #e4e4e7;
+      --red-ink: #dc2626;
+      --green-ink: #15803d;
+      --amber-ink: #d97706;
+    }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background-color: var(--paper-bg);
+      color: var(--ink-primary);
+      /* Subtle paper-grain background texture */
+      background-image:
+        radial-gradient(rgba(24, 24, 27, 0.03) 1px, transparent 0),
+        radial-gradient(rgba(24, 24, 27, 0.02) 1px, transparent 0);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+    }
+
+    .font-mono-math {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .margin-note-serif {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+    }
+
+    /* SVG ink draw-on animation */
+    @keyframes drawInkOval {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .animate-draw-oval {
+      animation: drawInkOval 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .ink-ellipse {
+      transition: stroke 400ms ease, fill 400ms ease, stroke-width 180ms ease, filter 180ms ease;
+    }
+
+    .ink-ellipse.is-hovered {
+      stroke-width: 4.5 !important;
+      filter: url(#red-pen-ink) drop-shadow(0 0 6px rgba(220, 38, 38, 0.35));
+    }
+
+    .ink-ellipse.is-resolved.is-hovered {
+      filter: url(#red-pen-ink) drop-shadow(0 0 6px rgba(21, 128, 61, 0.35));
+    }
+
+    .ink-marker-group {
+      transition: transform 180ms ease, opacity 350ms ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .ink-marker-group.is-hovered {
+      transform: scale(1.16);
+    }
+
+    .ink-inherited-line {
+      transition: stroke-width 180ms ease, opacity 350ms ease;
+    }
+
+    .ink-inherited-line.is-hovered {
+      stroke-width: 4 !important;
+    }
+
+    @keyframes fadePop {
+      from {
+        opacity: 0;
+        transform: scale(0.75);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .animate-badge-in {
+      animation: fadePop 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Thin clean scrollbars for step strip */
+    .steps-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .steps-scroll::-webkit-scrollbar-thumb {
+      background: #d4d4d8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-red-100 selection:text-red-900">
+  <!-- Sticky Top Bar (56px) -->
+  <header class="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur border-b border-zinc-200 px-3 sm:px-5 flex items-center justify-between gap-3">
+    <!-- Left: Brand -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-8 h-8 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center text-red-600" aria-hidden="true">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+        </svg>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="font-semibold tracking-tight text-zinc-900 text-sm sm:text-base">Digital Red Pen</span>
+        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
+          Class 10 Maths
+        </span>
+      </div>
+    </div>
+
+    <!-- Center: Sample Switchers & Upload -->
+    <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-1">
+      <button
+        id="btn-sample-quadratic"
+        type="button"
+        onclick="loadSample('quadratic')"
+        class="sample-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition whitespace-nowrap"
+      >
+        Sample 1: Quadratic
+      </button>
+      <button
+        id="btn-sample-trig"
+        type="button"
+        onclick="loadSample('trig')"
+        class="sample-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition whitespace-nowrap"
+      >
+        Sample 2: Trigonometry
+      </button>
+      <label
+        for="file-upload"
+        class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white transition whitespace-nowrap shadow-sm"
+      >
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        <span>Upload Photo</span>
+      </label>
+      <input
+        id="file-upload"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        class="hidden"
+        onchange="handleFileSelect(event)"
+      />
+    </div>
+
+    <!-- Right: Instant EN | Hinglish Segmented Toggle -->
+    <div
+      class="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 shrink-0"
+      role="group"
+      aria-label="Language Toggle"
+    >
+      <button
+        id="lang-en"
+        type="button"
+        onclick="setLang('en')"
+        class="px-2.5 py-1 rounded-md text-xs font-semibold transition bg-white text-zinc-900 shadow-sm"
+      >
+        EN
+      </button>
+      <button
+        id="lang-hinglish"
+        type="button"
+        onclick="setLang('hinglish')"
+        class="px-2.5 py-1 rounded-md text-xs font-semibold transition text-zinc-600 hover:text-zinc-900"
+      >
+        Hinglish
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Split-Screen Workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-56px)]">
+    <!-- Left Panel: Notebook Photo + Dynamic SVG Overlay -->
+    <section
+      id="left-panel"
+      class="lg:col-span-7 border-b lg:border-b-0 lg:border-r border-zinc-200/90 p-4 sm:p-6 flex flex-col items-center justify-start bg-[#F5F3EE]/60"
+      ondragover="handleDragOver(event)"
+      ondragleave="handleDragLeave(event)"
+      ondrop="handleDrop(event)"
+    >
+      <!-- Detected Topic & Problem Header -->
+      <div id="problem-caption" class="hidden w-full max-w-3xl mb-3 bg-white border border-zinc-200 rounded-xl px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="topic-pill" class="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wide bg-zinc-100 text-zinc-700 border border-zinc-200 shrink-0"></span>
+          <div id="problem-katex" class="text-sm sm:text-base text-zinc-900 overflow-x-auto"></div>
+        </div>
+        <span class="text-[11px] text-zinc-500 hidden sm:inline" id="photo-hint-caption">
+          Click the red circle to jump to that step
+        </span>
+      </div>
+
+      <!-- Empty / Welcome State -->
+      <div id="empty-photo-state" class="w-full max-w-xl my-auto py-12 px-6 text-center bg-white/85 border border-dashed border-zinc-300 rounded-2xl shadow-xs">
+        <div class="w-12 h-12 mx-auto mb-4 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-600">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="M21 15l-5-5L5 21" />
+          </svg>
+        </div>
+        <h1 class="text-lg font-semibold text-zinc-900 mb-1.5" data-i18n="welcomeTitle">
+          Circle the one broken step — not the whole page.
+        </h1>
+        <p class="text-sm text-zinc-600 mb-6 max-w-md mx-auto" data-i18n="welcomeSub">
+          Upload a Class 10 maths notebook photo or load a sample below. Our AI teacher finds the exact root mistake and guides you step-by-step without spoiling the answer.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onclick="loadSample('quadratic')"
+            class="px-4 py-2 rounded-lg text-sm font-medium bg-zinc-900 hover:bg-zinc-800 text-white transition shadow-xs"
+          >
+            Try Sample 1: Quadratic
+          </button>
+          <button
+            type="button"
+            onclick="loadSample('trig')"
+            class="px-4 py-2 rounded-lg text-sm font-medium bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-300 transition"
+          >
+            Try Sample 2: Trigonometry
+          </button>
+        </div>
+        <p class="text-xs text-zinc-400 mt-4">
+          Supports JPG, PNG, WebP up to 8 MB · Drag & drop anywhere here
+        </p>
+      </div>
+
+      <!-- Photo Stage (Exact Natural Aspect Ratio Wrapper — zero letterbox drift) -->
+      <div id="photo-wrapper" class="hidden w-full flex items-center justify-center my-auto">
+        <div
+          id="photo-stage"
+          class="relative inline-block max-w-full max-h-[45vh] lg:max-h-[75vh] rounded-xl overflow-hidden shadow-md border border-zinc-300/80 bg-white"
+        >
+          <img
+            id="notebook-img"
+            src=""
+            alt="Student handwritten maths notebook"
+            class="block max-w-full max-h-[45vh] lg:max-h-[75vh] w-auto h-auto select-none"
+          />
+          <svg
+            id="ink-overlay"
+            class="absolute inset-0 w-full h-full pointer-events-none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <filter id="red-pen-ink" x="-15%" y="-15%" width="130%" height="130%">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.045"
+                  numOctaves="3"
+                  seed="7"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="3.2"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </defs>
+            <g id="annotations-layer"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Legend bar under photo -->
+      <div id="ink-legend" class="hidden mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-600">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-green-700 inline-block"></span>
+          <span data-i18n="legendCorrect">Correct step</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-2.5 rounded-full border-2 border-red-600 inline-block"></span>
+          <span data-i18n="legendRoot">Root mistake (fix here)</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-4 border-b-2 border-dashed border-amber-600 inline-block"></span>
+          <span data-i18n="legendInherited">Follow-through error</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Right Panel: Interactive Notebook Strip -->
+    <section class="lg:col-span-5 flex flex-col bg-white/70 lg:max-h-[calc(100vh-56px)]">
+      <!-- Status Banner -->
+      <div id="status-banner" class="hidden px-4 sm:px-5 py-3 border-b border-zinc-200 bg-white flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="status-dot" class="w-2.5 h-2.5 rounded-full shrink-0 bg-zinc-400"></span>
+          <p id="status-banner-text" class="text-xs sm:text-sm font-medium text-zinc-800 truncate"></p>
+        </div>
+        <span id="progress-pill" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 shrink-0"></span>
+      </div>
+
+      <!-- Scrollable Strip Content -->
+      <div id="right-strip" class="flex-1 overflow-y-auto steps-scroll p-4 sm:p-5 space-y-3">
+        <!-- Initial Right Panel Guide -->
+        <div id="right-empty-state" class="border border-zinc-200 rounded-xl bg-white p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-zinc-900" data-i18n="howItWorksTitle">
+            How Digital Red Pen Grades Your Work
+          </h2>
+          <ol class="text-xs sm:text-sm text-zinc-600 space-y-2.5 list-decimal list-inside">
+            <li data-i18n="howStep1">
+              <strong class="text-zinc-800">Finds the first broken line:</strong> Only the root mistake gets circled in red ink; downstream carry-over steps stay locked in amber.
+            </li>
+            <li data-i18n="howStep2">
+              <strong class="text-zinc-800">3-level guided hints:</strong> Start with a 1-sentence question, escalate to a small-number example, or unlock a fill-in-the-blank scaffold.
+            </li>
+            <li data-i18n="howStep3">
+              <strong class="text-zinc-800">Instant EN / Hinglish:</strong> Switch language anytime in the top-right without losing your progress.
+            </li>
+          </ol>
+        </div>
+
+        <!-- Skeleton Loader -->
+        <div id="skeleton-loader" class="hidden space-y-3">
+          <div class="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs">
+            <div class="flex items-center gap-2.5 mb-3">
+              <svg class="w-4 h-4 text-red-600 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+              </svg>
+              <span id="loading-ticker" class="text-sm font-medium text-zinc-800">Reading handwriting...</span>
+            </div>
+            <div class="space-y-2 animate-pulse">
+              <div class="h-3 bg-zinc-200 rounded w-3/4"></div>
+              <div class="h-3 bg-zinc-100 rounded w-1/2"></div>
+            </div>
+          </div>
+          <div class="bg-white border border-zinc-200 rounded-xl p-4 animate-pulse space-y-2.5">
+            <div class="h-3 bg-zinc-200 rounded w-1/3"></div>
+            <div class="h-6 bg-zinc-100 rounded w-5/6"></div>
+          </div>
+          <div class="bg-white border border-zinc-200 rounded-xl p-4 animate-pulse space-y-2.5">
+            <div class="h-3 bg-zinc-200 rounded w-1/3"></div>
+            <div class="h-6 bg-zinc-100 rounded w-2/3"></div>
+            <div class="h-10 bg-zinc-100 rounded w-full"></div>
+          </div>
+        </div>
+
+        <!-- Error / Retry State -->
+        <div id="error-card" class="hidden bg-white border border-red-200 rounded-xl p-5 space-y-3 shadow-xs">
+          <div class="flex items-start gap-2.5">
+            <span class="text-red-600 mt-0.5 font-bold">!</span>
+            <div>
+              <h3 class="text-sm font-semibold text-zinc-900" id="error-title">Could not analyze photo</h3>
+              <p class="text-xs sm:text-sm text-zinc-600 mt-1" id="error-message"></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onclick="retryLastAnalysis()"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white transition"
+            >
+              Retry Analysis
+            </button>
+            <button
+              type="button"
+              onclick="loadSample('quadratic')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-800 transition"
+            >
+              Load Sample 1
+            </button>
+          </div>
+        </div>
+
+        <!-- Non-Math / Blurry Rejection Card -->
+        <div id="rejection-card" class="hidden bg-white border border-amber-300 rounded-xl p-5 space-y-3 shadow-xs">
+          <div class="flex items-center gap-2 text-amber-700">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <h3 class="text-sm font-semibold" data-i18n="unreadableTitle">Couldn't Grade This Photo</h3>
+          </div>
+          <p id="rejection-reason-text" class="text-sm text-zinc-700 leading-relaxed"></p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <label
+              for="file-upload"
+              class="cursor-pointer px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white transition"
+              data-i18n="tryAnotherBtn"
+            >
+              Try Another Photo
+            </label>
+            <button
+              type="button"
+              onclick="loadSample('quadratic')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-800 transition"
+              data-i18n="loadSampleBtn"
+            >
+              Load Sample 1
+            </button>
+          </div>
+        </div>
+
+        <!-- Celebratory Summary Card (shown when all_correct or all steps resolved) -->
+        <div id="summary-card" class="hidden bg-green-50/90 border border-green-300 rounded-xl p-4 space-y-1.5 shadow-xs">
+          <div class="flex items-center gap-2 text-green-800">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+            <h3 class="text-sm font-semibold" id="summary-title"></h3>
+          </div>
+          <p id="summary-subtitle" class="text-xs sm:text-sm text-green-900/90"></p>
+        </div>
+
+        <!-- Step Cards Container -->
+        <div id="steps-container" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    const state = {
+      lang: "en", // "en" | "hinglish"
+      sessionId: null,
+      diagnosis: null,
+      activeSampleId: null,
+      lastRequest: null, // { type: "sample", sampleId } | { type: "file", file }
+      stepRuntime: {}, // { [step_number]: { status, hintLevel, note, feedback, isSpoiler, scaffold, resolvedLatex, submitting } }
+      activeStep: null,
+      hasAnimatedRootOval: false,
+      hoveredStep: null,
+    };
+
+    const UI_STRINGS = {
+      en: {
+        welcomeTitle: "Circle the one broken step — not the whole page.",
+        welcomeSub:
+          "Upload a Class 10 maths notebook photo or load a sample below. Our AI teacher finds the exact root mistake and guides you step-by-step without spoiling the answer.",
+        legendCorrect: "Correct step",
+        legendRoot: "Root mistake (fix here)",
+        legendInherited: "Follow-through error",
+        howItWorksTitle: "How Digital Red Pen Grades Your Work",
+        howStep1:
+          "Finds the first broken line: Only the root mistake gets circled in red ink; downstream carry-over steps stay locked in amber.",
+        howStep2:
+          "3-level guided hints: Start with a 1-sentence question, escalate to a small-number example, or unlock a fill-in-the-blank scaffold.",
+        howStep3:
+          "Instant EN / Hinglish: Switch language anytime in the top-right without losing your progress.",
+        unreadableTitle: "Couldn't Grade This Photo",
+        tryAnotherBtn: "Try Another Photo",
+        loadSampleBtn: "Load Sample 1",
+        checkFix: "Check Fix",
+        checking: "Checking...",
+        listenNote: "Listen",
+        lockedBadge: (rootStep) => `Follow-through error — fix Step ${rootStep} first`,
+        correctBadge: "Verified",
+        rootBadge: (lvl) => `Hint ${lvl}/3`,
+        unlockedBadge: (lvl) => `Unlocked · Hint ${lvl}/3`,
+        unlockedPrompt: "Root error fixed! Now update this follow-through step using your corrected line above.",
+        spoilerTag: "No Spoilers",
+        bannerAllCorrect: "Full marks! Every step is mathematically sound.",
+        bannerRootActive: (stepNum, inheritedCount) =>
+          inheritedCount > 0
+            ? `Found 1 root mistake at Step ${stepNum} — fix it to unlock ${inheritedCount} downstream step${inheritedCount > 1 ? "s" : ""}`
+            : `Found 1 root mistake at Step ${stepNum} — edit the line below to fix it`,
+        bannerUnlockedActive: (stepNum) =>
+          `Root mistake fixed! Continue by updating Step ${stepNum} below.`,
+        bannerAllResolved: "All steps fixed and verified! Great work.",
+        bannerInvalid: "Image could not be graded as a maths attempt.",
+        summaryAllCorrectTitle: "Full marks! Every step is mathematically sound.",
+        summaryAllCorrectSub: "Clean notebook work — no root errors detected on this page.",
+        summaryResolvedTitle: "Mistake repaired & verified!",
+        summaryResolvedSub:
+          "You spotted and fixed the broken step yourself. Load the other sample or upload your own notebook page to keep practicing.",
+        placeholderEdit: "Edit this step's equation...",
+      },
+      hinglish: {
+        welcomeTitle: "Poora page nahi — sirf pehli galat line circle hogi.",
+        welcomeSub:
+          "Class 10 maths notebook ki photo upload karo ya sample try karo. AI teacher exact root mistake pakad ke step-by-step guide karega, bina direct answer bataye.",
+        legendCorrect: "Sahi step",
+        legendRoot: "Root galti (yahan fix karo)",
+        legendInherited: "Carry-forward galti",
+        howItWorksTitle: "Digital Red Pen Kaise Kaam Karta Hai",
+        howStep1:
+          "Pehli galat line pakadna: Sirf root galti par red circle aayega; aage ke steps amber mein locked rahenge.",
+        howStep2:
+          "3-level hints: Pehle 1-line sawaal, phir chhote number ka example, aur phir fill-in-the-blank madad.",
+        howStep3:
+          "Instant EN / Hinglish: Upar right se kabhi bhi language switch karo bina progress khoye.",
+        unreadableTitle: "Yeh Photo Grade Nahi Ho Payi",
+        tryAnotherBtn: "Doosri Photo Try Karo",
+        loadSampleBtn: "Sample 1 Load Karo",
+        checkFix: "Check Fix",
+        checking: "Check ho raha hai...",
+        listenNote: "Suno",
+        lockedBadge: (rootStep) => `Carry-forward galti — pehle Step ${rootStep} fix karo`,
+        correctBadge: "Sahi hai",
+        rootBadge: (lvl) => `Hint ${lvl}/3`,
+        unlockedBadge: (lvl) => `Unlocked · Hint ${lvl}/3`,
+        unlockedPrompt: "Root galti fix ho gayi! Ab upar wali sahi line ke hisaab se is step ko update karo.",
+        spoilerTag: "No Direct Answer",
+        bannerAllCorrect: "Full marks! Saare steps mathematically bilkul sahi hain.",
+        bannerRootActive: (stepNum, inheritedCount) =>
+          inheritedCount > 0
+            ? `Step ${stepNum} par 1 root galti mili — isko fix karo aage ke ${inheritedCount} step${inheritedCount > 1 ? "s" : ""} unlock karne ke liye`
+            : `Step ${stepNum} par 1 root galti mili — neeche edit karke fix karo`,
+        bannerUnlockedActive: (stepNum) =>
+          `Root galti fix ho gayi! Ab neeche Step ${stepNum} ko update karo.`,
+        bannerAllResolved: "Saare steps fix aur verify ho gaye! Shabaash.",
+        bannerInvalid: "Is photo ko maths attempt ke roop mein grade nahi kiya ja saka.",
+        summaryAllCorrectTitle: "Full marks! Saare steps bilkul sahi hain.",
+        summaryAllCorrectSub: "Bahut badhiya notebook work — koi bhi root mistake nahi mili.",
+        summaryResolvedTitle: "Galti sudhar gayi aur verify ho gayi!",
+        summaryResolvedSub:
+          "Tumne khud galat step pakad ke theek kiya. Practice ke liye doosra sample ya apni notebook photo try karo.",
+        placeholderEdit: "Is step ki sahi equation likho...",
+      },
+    };
+
+    const LOADING_MESSAGES = [
+      "Reading handwriting...",
+      "Checking algebra step-by-step...",
+      "Locating the root mistake...",
+    ];
+    let loadingTickerTimer = null;
+
+    // =========================================================================
+    // Language Switching (0ms, zero network calls)
+    // =========================================================================
+    function setLang(lang) {
+      state.lang = lang;
+      const btnEn = document.getElementById("lang-en");
+      const btnHi = document.getElementById("lang-hinglish");
+      if (lang === "en") {
+        btnEn.className = "px-2.5 py-1 rounded-md text-xs font-semibold transition bg-white text-zinc-900 shadow-sm";
+        btnHi.className = "px-2.5 py-1 rounded-md text-xs font-semibold transition text-zinc-600 hover:text-zinc-900";
+      } else {
+        btnHi.className = "px-2.5 py-1 rounded-md text-xs font-semibold transition bg-white text-zinc-900 shadow-sm";
+        btnEn.className = "px-2.5 py-1 rounded-md text-xs font-semibold transition text-zinc-600 hover:text-zinc-900";
+      }
+      applyStaticTranslations();
+      if (state.diagnosis) {
+        renderDiagnosisUI({ preserveInputs: true });
+      }
+    }
+
+    function applyStaticTranslations() {
+      const t = UI_STRINGS[state.lang];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (typeof t[key] === "string") {
+          el.textContent = t[key];
+        }
+      });
+    }
+
+    function pickLang(bilingualObj, fallback = "") {
+      if (!bilingualObj) return fallback;
+      return bilingualObj[state.lang] || bilingualObj.en || bilingualObj.hinglish || fallback;
+    }
+
+    // =========================================================================
+    // KaTeX Safe Renderer
+    // =========================================================================
+    function renderKatexSafe(el, latex, fallbackPlain = "") {
+      el.innerHTML = "";
+      if (!latex && !fallbackPlain) return;
+      const cleanLatex = (latex || "").replace(/^\$+|\$+$/g, "").trim();
+      if (window.katex && cleanLatex) {
+        try {
+          window.katex.render(cleanLatex, el, {
+            throwOnError: false,
+            displayMode: false,
+            strict: false,
+          });
+          return;
+        } catch (err) {
+          // Fall back to monospace below
+        }
+      }
+      const span = document.createElement("span");
+      span.className = "font-mono-math text-sm text-zinc-800";
+      span.textContent = fallbackPlain || cleanLatex;
+      el.appendChild(span);
+    }
+
+    // =========================================================================
+    // Loading, Sample & File Upload Handlers
+    // =========================================================================
+    function updateSamplePills() {
+      const qBtn = document.getElementById("btn-sample-quadratic");
+      const tBtn = document.getElementById("btn-sample-trig");
+      const base =
+        "sample-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition whitespace-nowrap";
+      qBtn.className =
+        state.activeSampleId === "quadratic"
+          ? `${base} border-red-300 bg-red-50 text-red-700 font-semibold`
+          : `${base} border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700`;
+      tBtn.className =
+        state.activeSampleId === "trig"
+          ? `${base} border-red-300 bg-red-50 text-red-700 font-semibold`
+          : `${base} border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700`;
+    }
+
+    function startLoadingUI(previewSrc) {
+      state.sessionId = null;
+      state.diagnosis = null;
+      state.activeStep = null;
+      state.stepRuntime = {};
+      state.hasAnimatedRootOval = false;
+
+      document.getElementById("empty-photo-state").classList.add("hidden");
+      document.getElementById("photo-wrapper").classList.remove("hidden");
+      document.getElementById("problem-caption").classList.add("hidden");
+      document.getElementById("ink-legend").classList.add("hidden");
+      document.getElementById("annotations-layer").innerHTML = "";
+
+      const img = document.getElementById("notebook-img");
+      img.src = previewSrc;
+
+      document.getElementById("right-empty-state").classList.add("hidden");
+      document.getElementById("error-card").classList.add("hidden");
+      document.getElementById("rejection-card").classList.add("hidden");
+      document.getElementById("summary-card").classList.add("hidden");
+      document.getElementById("status-banner").classList.add("hidden");
+      document.getElementById("steps-container").innerHTML = "";
+      document.getElementById("skeleton-loader").classList.remove("hidden");
+
+      let idx = 0;
+      const ticker = document.getElementById("loading-ticker");
+      ticker.textContent = LOADING_MESSAGES[0];
+      if (loadingTickerTimer) clearInterval(loadingTickerTimer);
+      loadingTickerTimer = setInterval(() => {
+        idx = (idx + 1) % LOADING_MESSAGES.length;
+        ticker.textContent = LOADING_MESSAGES[idx];
+      }, 1400);
+    }
+
+    function stopLoadingUI() {
+      if (loadingTickerTimer) {
+        clearInterval(loadingTickerTimer);
+        loadingTickerTimer = null;
+      }
+      document.getElementById("skeleton-loader").classList.add("hidden");
+    }
+
+    async function loadSample(sampleId) {
+      state.activeSampleId = sampleId;
+      state.lastRequest = { type: "sample", sampleId };
+      updateSamplePills();
+
+      const previewUrl =
+        sampleId === "quadratic"
+          ? "/static/samples/sample_quadratic.jpg"
+          : "/static/samples/sample_trig.jpg";
+      startLoadingUI(previewUrl);
+
+      const formData = new FormData();
+      formData.append("sample_id", sampleId);
+      await submitAnalyzeRequest(formData);
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (file) processUploadedFile(file);
+    }
+
+    function handleDragOver(event) {
+      event.preventDefault();
+      document.getElementById("left-panel").classList.add("ring-2", "ring-inset", "ring-red-400");
+    }
+
+    function handleDragLeave(event) {
+      document.getElementById("left-panel").classList.remove("ring-2", "ring-inset", "ring-red-400");
+    }
+
+    function handleDrop(event) {
+      event.preventDefault();
+      document.getElementById("left-panel").classList.remove("ring-2", "ring-inset", "ring-red-400");
+      const file = event.dataTransfer?.files?.[0];
+      if (file) processUploadedFile(file);
+    }
+
+    async function processUploadedFile(file) {
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        showErrorCard("Unsupported File Type", "Please upload a JPG, PNG, or WebP notebook photo.");
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        showErrorCard("File Too Large", "Maximum allowed image size is 8 MB.");
+        return;
+      }
+
+      state.activeSampleId = null;
+      state.lastRequest = { type: "file", file };
+      updateSamplePills();
+
+      const objectUrl = URL.createObjectURL(file);
+      startLoadingUI(objectUrl);
+
+      const formData = new FormData();
+      formData.append("file", file);
+      await submitAnalyzeRequest(formData);
+    }
+
+    async function retryLastAnalysis() {
+      if (!state.lastRequest) return;
+      if (state.lastRequest.type === "sample") {
+        await loadSample(state.lastRequest.sampleId);
+      } else {
+        await processUploadedFile(state.lastRequest.file);
+      }
+    }
+
+    async function submitAnalyzeRequest(formData) {
+      try {
+        const res = await fetch("/analyze-notebook", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || `Server error (${res.status})`);
+        }
+        stopLoadingUI();
+        initializeSessionState(data);
+        renderDiagnosisUI({ preserveInputs: false });
+      } catch (err) {
+        stopLoadingUI();
+        showErrorCard("Could not analyze notebook photo", err.message || "Network error occurred.");
+      }
+    }
+
+    function showErrorCard(title, message) {
+      state.diagnosis = null;
+      document.getElementById("annotations-layer").innerHTML = "";
+      document.getElementById("right-empty-state").classList.add("hidden");
+      document.getElementById("rejection-card").classList.add("hidden");
+      document.getElementById("summary-card").classList.add("hidden");
+      document.getElementById("steps-container").innerHTML = "";
+      document.getElementById("error-title").textContent = title;
+      document.getElementById("error-message").textContent = message;
+      document.getElementById("error-card").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // Session Initialization & Rendering
+    // =========================================================================
+    function initializeSessionState(analyzeResp) {
+      state.sessionId = analyzeResp.session_id;
+      state.diagnosis = analyzeResp.diagnosis;
+      state.activeStep = analyzeResp.diagnosis.root_error_step;
+      state.hasAnimatedRootOval = false;
+      state.stepRuntime = {};
+
+      for (const step of analyzeResp.diagnosis.steps || []) {
+        state.stepRuntime[step.step_number] = {
+          status: step.status, // "correct" | "root_error" | "inherited_error" | "unlocked" | "resolved"
+          hintLevel: 1,
+          note: step.margin_note || null,
+          feedback: null,
+          isSpoiler: false,
+          scaffold: null,
+          resolvedLatex: null,
+          draftInput: step.transcribed_plain || "",
+          draftBlanks: [],
+          submitting: false,
+        };
+      }
+    }
+
+    function renderDiagnosisUI({ preserveInputs = false } = {}) {
+      const diag = state.diagnosis;
+      const t = UI_STRINGS[state.lang];
+      if (!diag) return;
+
+      // Capture existing typed values if re-rendering on language switch
+      if (preserveInputs) {
+        saveCurrentDraftInputs();
+      }
+
+      document.getElementById("error-card").classList.add("hidden");
+      document.getElementById("right-empty-state").classList.add("hidden");
+
+      // Edge Case 1: Invalid / Non-math / Blurry photo
+      if (!diag.is_valid_math_attempt) {
+        document.getElementById("problem-caption").classList.add("hidden");
+        document.getElementById("ink-legend").classList.add("hidden");
+        document.getElementById("annotations-layer").innerHTML = "";
+        document.getElementById("summary-card").classList.add("hidden");
+        document.getElementById("steps-container").innerHTML = "";
+
+        document.getElementById("status-banner").classList.remove("hidden");
+        document.getElementById("status-dot").className = "w-2.5 h-2.5 rounded-full shrink-0 bg-amber-500";
+        document.getElementById("status-banner-text").textContent = t.bannerInvalid;
+        document.getElementById("progress-pill").classList.add("hidden");
+
+        document.getElementById("rejection-reason-text").textContent = pickLang(
+          diag.rejection_reason,
+          "Please upload a clearer photo of handwritten Class 10 maths steps."
+        );
+        document.getElementById("rejection-card").classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("rejection-card").classList.add("hidden");
+
+      // Caption: Topic + Problem Statement
+      const captionEl = document.getElementById("problem-caption");
+      captionEl.classList.remove("hidden");
+      document.getElementById("topic-pill").textContent = diag.topic || "Class 10 Maths";
+      renderKatexSafe(
+        document.getElementById("problem-katex"),
+        diag.problem_statement_latex,
+        diag.problem_statement_latex
+      );
+      document.getElementById("ink-legend").classList.remove("hidden");
+
+      // Status Banner & Summary Card
+      updateBannerAndSummary();
+
+      // Render Step Cards
+      renderStepCards();
+
+      // Project SVG annotations onto photo
+      projectSvgAnnotations(!state.hasAnimatedRootOval);
+      state.hasAnimatedRootOval = true;
+    }
+
+    function saveCurrentDraftInputs() {
+      for (const stepNumStr of Object.keys(state.stepRuntime)) {
+        const stepNum = Number(stepNumStr);
+        const rt = state.stepRuntime[stepNum];
+        const singleInput = document.getElementById(`step-input-${stepNum}`);
+        if (singleInput) {
+          rt.draftInput = singleInput.value;
+        }
+        const blankInputs = document.querySelectorAll(`[data-blank-step="${stepNum}"]`);
+        if (blankInputs.length > 0) {
+          rt.draftBlanks = Array.from(blankInputs).map((inp) => inp.value);
+        }
+      }
+    }
+
+    function updateBannerAndSummary() {
+      const diag = state.diagnosis;
+      const t = UI_STRINGS[state.lang];
+      const banner = document.getElementById("status-banner");
+      const dot = document.getElementById("status-dot");
+      const bannerText = document.getElementById("status-banner-text");
+      const progressPill = document.getElementById("progress-pill");
+      const summaryCard = document.getElementById("summary-card");
+      const summaryTitle = document.getElementById("summary-title");
+      const summarySub = document.getElementById("summary-subtitle");
+
+      banner.classList.remove("hidden");
+
+      const totalSteps = diag.steps.length;
+      const resolvedCount = diag.steps.filter((s) => {
+        const st = state.stepRuntime[s.step_number]?.status;
+        return st === "correct" || st === "resolved";
+      }).length;
+      progressPill.classList.remove("hidden");
+      progressPill.textContent = `${resolvedCount}/${totalSteps}`;
+
+      if (diag.all_correct) {
+        dot.className = "w-2.5 h-2.5 rounded-full shrink-0 bg-green-700";
+        bannerText.textContent = t.bannerAllCorrect;
+        summaryTitle.textContent = t.summaryAllCorrectTitle;
+        summarySub.textContent = t.summaryAllCorrectSub;
+        summaryCard.classList.remove("hidden");
+        return;
+      }
+
+      if (state.activeStep === null) {
+        dot.className = "w-2.5 h-2.5 rounded-full shrink-0 bg-green-700";
+        bannerText.textContent = t.bannerAllResolved;
+        summaryTitle.textContent = t.summaryResolvedTitle;
+        summarySub.textContent = t.summaryResolvedSub;
+        summaryCard.classList.remove("hidden");
+        return;
+      }
+
+      const activeRt = state.stepRuntime[state.activeStep];
+      if (activeRt && activeRt.status === "root_error") {
+        const inheritedCount = diag.steps.filter(
+          (s) => state.stepRuntime[s.step_number]?.status === "inherited_error"
+        ).length;
+        dot.className = "w-2.5 h-2.5 rounded-full shrink-0 bg-red-600";
+        bannerText.textContent = t.bannerRootActive(state.activeStep, inheritedCount);
+        summaryCard.classList.add("hidden");
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full shrink-0 bg-amber-600";
+        bannerText.textContent = t.bannerUnlockedActive(state.activeStep);
+        summaryCard.classList.add("hidden");
+      }
+    }
+
+    function renderStepCards() {
+      const container = document.getElementById("steps-container");
+      container.innerHTML = "";
+      const t = UI_STRINGS[state.lang];
+      const diag = state.diagnosis;
+
+      for (const step of diag.steps) {
+        const rt = state.stepRuntime[step.step_number];
+        const card = document.createElement("div");
+        card.id = `step-card-${step.step_number}`;
+        card.dataset.step = String(step.step_number);
+
+        // Hover linking: Card -> SVG
+        card.addEventListener("mouseenter", () => setHoveredStep(step.step_number));
+        card.addEventListener("mouseleave", () => setHoveredStep(null));
+
+        if (rt.status === "correct" || rt.status === "resolved") {
+          card.className =
+            "step-card rounded-xl bg-white border border-zinc-200 border-l-4 border-l-green-700 px-4 py-3 shadow-xs transition cursor-pointer";
+          card.onclick = () => pulseSvgAnnotation(step.step_number);
+
+          const header = document.createElement("div");
+          header.className = "flex items-center justify-between gap-2 mb-1.5";
+          header.innerHTML = `
+            <span class="text-xs font-semibold text-zinc-700">Step ${step.step_number}</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-green-50 text-green-800 border border-green-200">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              ${t.correctBadge}
+            </span>
+          `;
+          card.appendChild(header);
+
+          const eqDiv = document.createElement("div");
+          eqDiv.className = "text-sm sm:text-base text-zinc-900 overflow-x-auto py-0.5";
+          renderKatexSafe(
+            eqDiv,
+            rt.resolvedLatex || step.transcribed_latex,
+            step.transcribed_plain
+          );
+          card.appendChild(eqDiv);
+
+          if (rt.feedback) {
+            const fb = document.createElement("p");
+            fb.className = "text-xs text-green-800 mt-1.5 margin-note-serif";
+            fb.textContent = pickLang(rt.feedback);
+            card.appendChild(fb);
+          }
+        } else if (rt.status === "inherited_error") {
+          card.className =
+            "step-card rounded-xl bg-zinc-50/90 border border-zinc-200 border-l-4 border-l-amber-600 border-dashed px-4 py-3 opacity-75 transition";
+          const rootNum = diag.root_error_step || 1;
+          const header = document.createElement("div");
+          header.className = "flex items-center justify-between gap-2 mb-1.5";
+          header.innerHTML = `
+            <span class="text-xs font-semibold text-zinc-600">Step ${step.step_number}</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+              ${t.lockedBadge(rootNum)}
+            </span>
+          `;
+          card.appendChild(header);
+
+          const eqDiv = document.createElement("div");
+          eqDiv.className = "text-sm text-zinc-700 overflow-x-auto py-0.5";
+          renderKatexSafe(eqDiv, step.transcribed_latex, step.transcribed_plain);
+          card.appendChild(eqDiv);
+
+          if (step.inherited_reason) {
+            const reason = document.createElement("p");
+            reason.className = "text-xs text-amber-800/90 mt-1.5";
+            reason.textContent = pickLang(step.inherited_reason);
+            card.appendChild(reason);
+          }
+        } else {
+          // Active editable card: either "root_error" or "unlocked"
+          const isRoot = rt.status === "root_error";
+          const borderColor = isRoot ? "border-l-red-600" : "border-l-amber-600";
+          const badgeClasses = isRoot
+            ? "bg-red-50 text-red-700 border-red-200"
+            : "bg-amber-50 text-amber-800 border-amber-200";
+          const badgeLabel = isRoot
+            ? t.rootBadge(rt.hintLevel)
+            : t.unlockedBadge(rt.hintLevel);
+
+          card.className = `step-card rounded-xl bg-white border border-zinc-200 border-l-4 ${borderColor} p-4 shadow-sm transition space-y-3`;
+
+          // Card Header
+          const header = document.createElement("div");
+          header.className = "flex items-center justify-between gap-2";
+          header.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-zinc-900 uppercase tracking-wide">Step ${step.step_number}</span>
+              ${
+                step.error_type && step.error_type !== "none"
+                  ? `<span class="text-[11px] text-zinc-500 font-medium">${step.error_type.replaceAll("_", " ")}</span>`
+                  : ""
+              }
+            </div>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClasses}">
+              ${badgeLabel}
+            </span>
+          `;
+          card.appendChild(header);
+
+          // Original handwritten equation rendered with KaTeX
+          const origBox = document.createElement("div");
+          origBox.className =
+            "rounded-lg bg-zinc-50 border border-zinc-200/80 px-3 py-2 text-sm sm:text-base text-zinc-900 overflow-x-auto";
+          renderKatexSafe(origBox, step.transcribed_latex, step.transcribed_plain);
+          card.appendChild(origBox);
+
+          // Teacher's Margin Note (Level 1 / Level 2 / Level 3 / Spoiler Redirect)
+          const noteObj = rt.feedback || rt.note;
+          const noteText = noteObj
+            ? pickLang(noteObj)
+            : !isRoot
+              ? t.unlockedPrompt
+              : "";
+
+          if (noteText) {
+            const noteBox = document.createElement("div");
+            noteBox.className = rt.isSpoiler
+              ? "rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 flex items-start justify-between gap-2"
+              : "rounded-lg bg-red-50/50 border border-red-100 px-3 py-2.5 flex items-start justify-between gap-2";
+
+            const noteBody = document.createElement("div");
+            noteBody.className = "space-y-1";
+            if (rt.isSpoiler) {
+              const spoilerPill = document.createElement("span");
+              spoilerPill.className =
+                "inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900";
+              spoilerPill.textContent = t.spoilerTag;
+              noteBody.appendChild(spoilerPill);
+            }
+            const p = document.createElement("p");
+            p.className = "text-xs sm:text-sm text-zinc-800 margin-note-serif leading-relaxed";
+            p.textContent = noteText;
+            noteBody.appendChild(p);
+            noteBox.appendChild(noteBody);
+
+            // P1: Web Speech API audio button for Teacher's Margin Note
+            if ("speechSynthesis" in window) {
+              const speakBtn = document.createElement("button");
+              speakBtn.type = "button";
+              speakBtn.title = t.listenNote;
+              speakBtn.className =
+                "shrink-0 p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-white/80 transition";
+              speakBtn.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
+              speakBtn.onclick = () => speakNote(noteText);
+              noteBox.appendChild(speakBtn);
+            }
+
+            card.appendChild(noteBox);
+          }
+
+          // Input area: Either Level 3 Inline Scaffold Blanks OR Single Editable Equation Input
+          const form = document.createElement("form");
+          form.className = "space-y-2.5";
+          form.onsubmit = (e) => {
+            e.preventDefault();
+            submitStepFix(step.step_number);
+          };
+
+          if (rt.hintLevel === 3 && rt.scaffold && Array.isArray(rt.scaffold.template_parts)) {
+            const scaffoldBar = document.createElement("div");
+            scaffoldBar.className =
+              "flex flex-wrap items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/20 px-3 py-2.5 font-mono-math text-sm text-zinc-900";
+
+            const parts = rt.scaffold.template_parts;
+            const placeholders = rt.scaffold.blank_placeholders || [];
+            for (let i = 0; i < parts.length; i++) {
+              if (parts[i]) {
+                const seg = document.createElement("span");
+                seg.className = "whitespace-pre";
+                seg.textContent = parts[i];
+                scaffoldBar.appendChild(seg);
+              }
+              if (i < parts.length - 1) {
+                const blankInput = document.createElement("input");
+                blankInput.type = "text";
+                blankInput.dataset.blankStep = String(step.step_number);
+                blankInput.placeholder = placeholders[i] || "?";
+                blankInput.value = rt.draftBlanks[i] || "";
+                blankInput.disabled = rt.submitting;
+                blankInput.className =
+                  "w-20 sm:w-24 text-center px-1.5 py-1 bg-white border-b-2 border-red-600 rounded-t text-sm font-mono-math text-zinc-900 focus:outline-none focus:ring-2 focus:ring-red-200";
+                blankInput.addEventListener("keydown", (e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    submitStepFix(step.step_number);
+                  }
+                });
+                scaffoldBar.appendChild(blankInput);
+              }
+            }
+            form.appendChild(scaffoldBar);
+          } else {
+            const input = document.createElement("input");
+            input.id = `step-input-${step.step_number}`;
+            input.type = "text";
+            input.value = rt.draftInput;
+            input.placeholder = t.placeholderEdit;
+            input.disabled = rt.submitting;
+            input.autocomplete = "off";
+            input.spellcheck = false;
+            input.className =
+              "w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white font-mono-math text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 transition";
+            input.addEventListener("keydown", (e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                submitStepFix(step.step_number);
+              }
+            });
+            form.appendChild(input);
+          }
+
+          // Action Row
+          const actionRow = document.createElement("div");
+          actionRow.className = "flex items-center justify-between gap-2";
+
+          const shortcutHint = document.createElement("span");
+          shortcutHint.className = "text-[11px] text-zinc-400 hidden sm:inline";
+          shortcutHint.textContent = "Enter or Ctrl+Enter to submit";
+
+          const submitBtn = document.createElement("button");
+          submitBtn.type = "submit";
+          submitBtn.disabled = rt.submitting;
+          submitBtn.className =
+            "ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white transition shadow-xs";
+          if (rt.submitting) {
+            submitBtn.innerHTML = `
+              <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+              </svg>
+              <span>${t.checking}</span>
+            `;
+          } else {
+            submitBtn.textContent = t.checkFix;
+          }
+
+          actionRow.appendChild(shortcutHint);
+          if (!isRoot) {
+            const finishBtn = document.createElement("button");
+            finishBtn.type = "button";
+            finishBtn.className =
+              "px-3 py-2 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 border border-zinc-200 transition";
+            finishBtn.textContent = state.lang === "hinglish" ? "Complete Mark Karo" : "Mark Complete";
+            finishBtn.onclick = () => markRemainingComplete();
+            actionRow.appendChild(finishBtn);
+          }
+          actionRow.appendChild(submitBtn);
+          form.appendChild(actionRow);
+          card.appendChild(form);
+        }
+
+        container.appendChild(card);
+      }
+    }
+
+    function speakNote(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-IN";
+      utter.rate = 0.96;
+      window.speechSynthesis.speak(utter);
+    }
+
+    // =========================================================================
+    // Submit Fix -> Backend State Machine
+    // =========================================================================
+    async function submitStepFix(stepNumber) {
+      const rt = state.stepRuntime[stepNumber];
+      if (!rt || rt.submitting) return;
+
+      let studentInput = "";
+      if (rt.hintLevel === 3 && rt.scaffold) {
+        const blankInputs = Array.from(
+          document.querySelectorAll(`[data-blank-step="${stepNumber}"]`)
+        );
+        rt.draftBlanks = blankInputs.map((b) => b.value);
+        const parts = rt.scaffold.template_parts;
+        let assembled = "";
+        for (let i = 0; i < parts.length; i++) {
+          assembled += parts[i];
+          if (i < blankInputs.length) {
+            assembled += blankInputs[i].value.trim();
+          }
+        }
+        studentInput = assembled.trim();
+      } else {
+        const inp = document.getElementById(`step-input-${stepNumber}`);
+        rt.draftInput = inp ? inp.value : rt.draftInput;
+        studentInput = (rt.draftInput || "").trim();
+      }
+
+      if (!studentInput) {
+        return;
+      }
+
+      rt.submitting = true;
+      renderStepCards();
+
+      try {
+        const res = await fetch("/verify-step", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: state.sessionId,
+            step_number: stepNumber,
+            student_input: studentInput,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || `Verification failed (${res.status})`);
+        }
+
+        rt.submitting = false;
+
+        if (data.is_spoiler_request) {
+          rt.isSpoiler = true;
+          rt.feedback = data.feedback;
+          // hintLevel stays unchanged per backend guardrail
+          renderStepCards();
+          focusStepInput(stepNumber);
+          return;
+        }
+
+        if (data.is_correct) {
+          rt.isSpoiler = false;
+          rt.status = "resolved";
+          rt.resolvedLatex = data.resolved_latex;
+          rt.feedback = data.feedback;
+          rt.scaffold = null;
+
+          // Smooth red -> green transition on the SVG oval before full re-render
+          animateOvalToGreen(stepNumber);
+
+          // Unlock next inherited step if returned
+          state.activeStep = data.unlocked_next_step || null;
+          if (state.activeStep && state.stepRuntime[state.activeStep]) {
+            state.stepRuntime[state.activeStep].status = "unlocked";
+            state.stepRuntime[state.activeStep].hintLevel = 1;
+          }
+
+          updateBannerAndSummary();
+          renderStepCards();
+          // Re-project downstream annotations cleanly after 420ms so red->green CSS transition completes
+          setTimeout(() => projectSvgAnnotations(false), 420);
+          if (state.activeStep) {
+            focusStepInput(state.activeStep);
+          }
+          return;
+        }
+
+        // Wrong math attempt -> escalate hint level (1 -> 2 -> 3)
+        rt.isSpoiler = false;
+        rt.hintLevel = data.hint_level;
+        rt.feedback = data.feedback;
+        rt.scaffold = data.scaffold || null;
+        if (rt.hintLevel === 3 && rt.scaffold) {
+          rt.draftBlanks = new Array(
+            Math.max(0, rt.scaffold.template_parts.length - 1)
+          ).fill("");
+        }
+        renderStepCards();
+        focusStepInput(stepNumber);
+      } catch (err) {
+        rt.submitting = false;
+        rt.isSpoiler = false;
+        rt.feedback = {
+          en: err.message || "Could not verify right now. Please try again.",
+          hinglish: err.message || "Abhi verify nahi ho paya. Ek baar phir try karo.",
+        };
+        renderStepCards();
+      }
+    }
+
+    function markRemainingComplete() {
+      if (!state.diagnosis) return;
+      state.activeStep = null;
+      for (const step of state.diagnosis.steps) {
+        const rt = state.stepRuntime[step.step_number];
+        if (rt && (rt.status === "unlocked" || rt.status === "inherited_error")) {
+          rt.status = "resolved";
+          rt.feedback = {
+            en: "Marked complete after fixing the root mistake.",
+            hinglish: "Root galti fix karne ke baad complete mark kiya gaya.",
+          };
+        }
+      }
+      updateBannerAndSummary();
+      renderStepCards();
+      projectSvgAnnotations(false);
+    }
+
+    function focusStepInput(stepNumber) {
+      const card = document.getElementById(`step-card-${stepNumber}`);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      const single = document.getElementById(`step-input-${stepNumber}`);
+      if (single) {
+        single.focus();
+        return;
+      }
+      const firstBlank = document.querySelector(`[data-blank-step="${stepNumber}"]`);
+      if (firstBlank) {
+        firstBlank.focus();
+      }
+    }
+
+    // =========================================================================
+    // SVG Coordinate Projection & Hand-Drawn Ink Overlay
+    // =========================================================================
+    function projectBbox(bbox, W, H) {
+      const [ymin, xmin, ymax, xmax] = bbox;
+      const x1 = (xmin / 1000) * W;
+      const y1 = (ymin / 1000) * H;
+      const x2 = (xmax / 1000) * W;
+      const y2 = (ymax / 1000) * H;
+
+      const PAD_X = Math.max(10, (x2 - x1) * 0.08);
+      const PAD_Y = Math.max(6, (y2 - y1) * 0.22);
+
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.max(12, Math.min(W / 2 - 4, (x2 - x1) / 2 + PAD_X));
+      const ry = Math.max(8, Math.min(H / 2 - 4, (y2 - y1) / 2 + PAD_Y));
+      return { x1, y1, x2, y2, cx, cy, rx, ry };
+    }
+
+    function projectSvgAnnotations(playDrawAnimation = false) {
+      const diag = state.diagnosis;
+      const img = document.getElementById("notebook-img");
+      const svg = document.getElementById("ink-overlay");
+      const layer = document.getElementById("annotations-layer");
+      if (!diag || !diag.is_valid_math_attempt || !img || !svg || !layer) return;
+
+      const W = img.clientWidth;
+      const H = img.clientHeight;
+      if (W <= 0 || H <= 0) return;
+
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      layer.innerHTML = "";
+
+      const NS = "http://www.w3.org/2000/svg";
+
+      for (const step of diag.steps) {
+        const rt = state.stepRuntime[step.step_number];
+        const status = rt ? rt.status : step.status;
+        const { x1, y1, x2, y2, cx, cy, rx, ry } = projectBbox(step.bbox, W, H);
+
+        if (status === "root_error" || (status === "resolved" && step.status === "root_error")) {
+          const isResolved = status === "resolved";
+          const ellipse = document.createElementNS(NS, "ellipse");
+          ellipse.setAttribute("cx", cx.toFixed(1));
+          ellipse.setAttribute("cy", cy.toFixed(1));
+          ellipse.setAttribute("rx", rx.toFixed(1));
+          ellipse.setAttribute("ry", ry.toFixed(1));
+          ellipse.setAttribute(
+            "fill",
+            isResolved ? "rgba(21, 128, 61, 0.08)" : "rgba(220, 38, 38, 0.06)"
+          );
+          ellipse.setAttribute("stroke", isResolved ? "#15803D" : "#DC2626");
+          ellipse.setAttribute("stroke-width", "3.2");
+          ellipse.setAttribute("stroke-linecap", "round");
+          ellipse.setAttribute("filter", "url(#red-pen-ink)");
+          ellipse.style.pointerEvents = "auto";
+          ellipse.style.cursor = "pointer";
+          ellipse.dataset.stepSvg = String(step.step_number);
+          ellipse.classList.add("ink-ellipse");
+          if (isResolved) ellipse.classList.add("is-resolved");
+
+          if (playDrawAnimation && !isResolved) {
+            // Ramanujan approximation for ellipse perimeter P
+            const P =
+              Math.PI *
+              (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+            ellipse.style.strokeDasharray = `${P.toFixed(1)}`;
+            ellipse.style.strokeDashoffset = `${P.toFixed(1)}`;
+            ellipse.classList.add("animate-draw-oval");
+          }
+
+          ellipse.addEventListener("mouseenter", () => setHoveredStep(step.step_number));
+          ellipse.addEventListener("mouseleave", () => setHoveredStep(null));
+          ellipse.addEventListener("click", () => focusStepInput(step.step_number));
+          layer.appendChild(ellipse);
+
+          if (isResolved) {
+            const badgeX = Math.min(W - 14, x2 + 6);
+            const badgeY = Math.max(14, y1);
+            layer.appendChild(createGreenCheckBadge(NS, badgeX, badgeY, step.step_number));
+          }
+        } else if (status === "correct" || status === "resolved") {
+          const bx = Math.max(12, x1 - 14);
+          layer.appendChild(createGreenCheckBadge(NS, bx, cy, step.step_number));
+        } else if (status === "inherited_error" || status === "unlocked") {
+          const g = document.createElementNS(NS, "g");
+          g.style.pointerEvents = "auto";
+          g.style.cursor = "pointer";
+          g.dataset.stepSvg = String(step.step_number);
+
+          // Invisible wider hit area for smooth hover
+          const hit = document.createElementNS(NS, "rect");
+          hit.setAttribute("x", Math.max(0, x1 - 4).toFixed(1));
+          hit.setAttribute("y", Math.max(0, y1).toFixed(1));
+          hit.setAttribute("width", Math.max(20, x2 - x1 + 8).toFixed(1));
+          hit.setAttribute("height", Math.max(16, y2 - y1 + 8).toFixed(1));
+          hit.setAttribute("fill", "transparent");
+          g.appendChild(hit);
+
+          const line = document.createElementNS(NS, "line");
+          line.setAttribute("x1", x1.toFixed(1));
+          line.setAttribute("y1", (y2 + 2).toFixed(1));
+          line.setAttribute("x2", x2.toFixed(1));
+          line.setAttribute("y2", (y2 + 2).toFixed(1));
+          line.setAttribute("stroke", "#D97706");
+          line.setAttribute("stroke-width", "2.4");
+          line.setAttribute("stroke-dasharray", "5 4");
+          line.setAttribute("stroke-linecap", "round");
+          line.classList.add("ink-inherited-line");
+          g.appendChild(line);
+
+          const dot = document.createElementNS(NS, "circle");
+          dot.setAttribute("cx", Math.max(8, x1 - 8).toFixed(1));
+          dot.setAttribute("cy", cy.toFixed(1));
+          dot.setAttribute("r", "4");
+          dot.setAttribute("fill", "#D97706");
+          g.appendChild(dot);
+
+          g.addEventListener("mouseenter", () => setHoveredStep(step.step_number));
+          g.addEventListener("mouseleave", () => setHoveredStep(null));
+          g.addEventListener("click", () => {
+            const target = document.getElementById(`step-card-${step.step_number}`);
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            if (status === "unlocked") focusStepInput(step.step_number);
+          });
+          layer.appendChild(g);
+        }
+      }
+    }
+
+    function createGreenCheckBadge(NS, cx, cy, stepNumber) {
+      const g = document.createElementNS(NS, "g");
+      g.style.pointerEvents = "auto";
+      g.style.cursor = "pointer";
+      g.dataset.stepSvg = String(stepNumber);
+      g.classList.add("ink-marker-group");
+
+      const circle = document.createElementNS(NS, "circle");
+      circle.setAttribute("cx", cx.toFixed(1));
+      circle.setAttribute("cy", cy.toFixed(1));
+      circle.setAttribute("r", "9.5");
+      circle.setAttribute("fill", "#15803D");
+      circle.setAttribute("stroke", "#FFFFFF");
+      circle.setAttribute("stroke-width", "1.6");
+      g.appendChild(circle);
+
+      const check = document.createElementNS(NS, "path");
+      const d = `M ${(cx - 4.2).toFixed(1)} ${cy.toFixed(1)} L ${(cx - 1.2).toFixed(1)} ${(cy + 3.2).toFixed(1)} L ${(cx + 4.5).toFixed(1)} ${(cy - 3.2).toFixed(1)}`;
+      check.setAttribute("d", d);
+      check.setAttribute("fill", "none");
+      check.setAttribute("stroke", "#FFFFFF");
+      check.setAttribute("stroke-width", "2.1");
+      check.setAttribute("stroke-linecap", "round");
+      check.setAttribute("stroke-linejoin", "round");
+      g.appendChild(check);
+
+      g.addEventListener("mouseenter", () => setHoveredStep(stepNumber));
+      g.addEventListener("mouseleave", () => setHoveredStep(null));
+      g.addEventListener("click", () => {
+        const card = document.getElementById(`step-card-${stepNumber}`);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      return g;
+    }
+
+    function animateOvalToGreen(stepNumber) {
+      const layer = document.getElementById("annotations-layer");
+      const img = document.getElementById("notebook-img");
+      if (!layer || !img || !state.diagnosis) return;
+      const ellipse = layer.querySelector(`ellipse[data-step-svg="${stepNumber}"]`);
+      if (!ellipse) return;
+
+      ellipse.setAttribute("stroke", "#15803D");
+      ellipse.setAttribute("fill", "rgba(21, 128, 61, 0.08)");
+      ellipse.classList.add("is-resolved");
+
+      const step = state.diagnosis.steps.find((s) => s.step_number === stepNumber);
+      if (step) {
+        const W = img.clientWidth;
+        const H = img.clientHeight;
+        const { x2, y1 } = projectBbox(step.bbox, W, H);
+        const badge = createGreenCheckBadge(
+          "http://www.w3.org/2000/svg",
+          Math.min(W - 14, x2 + 6),
+          Math.max(14, y1),
+          stepNumber
+        );
+        badge.classList.add("animate-badge-in");
+        layer.appendChild(badge);
+      }
+    }
+
+    function setHoveredStep(stepNumber) {
+      if (state.hoveredStep === stepNumber) return;
+      state.hoveredStep = stepNumber;
+
+      // Highlight card
+      document.querySelectorAll(".step-card").forEach((card) => {
+        const num = Number(card.dataset.step);
+        if (stepNumber !== null && num === stepNumber) {
+          card.classList.add("ring-2", "ring-zinc-400");
+        } else {
+          card.classList.remove("ring-2", "ring-zinc-400");
+        }
+      });
+
+      // Highlight SVG annotation
+      const layer = document.getElementById("annotations-layer");
+      if (!layer) return;
+      layer.querySelectorAll("[data-step-svg]").forEach((el) => {
+        const num = Number(el.dataset.stepSvg);
+        const active = stepNumber !== null && num === stepNumber;
+        if (el.tagName.toLowerCase() === "ellipse") {
+          el.classList.toggle("is-hovered", active);
+        } else if (el.classList.contains("ink-marker-group")) {
+          el.classList.toggle("is-hovered", active);
+        } else {
+          const line = el.querySelector(".ink-inherited-line");
+          if (line) line.classList.toggle("is-hovered", active);
+        }
+      });
+    }
+
+    function pulseSvgAnnotation(stepNumber) {
+      setHoveredStep(stepNumber);
+      setTimeout(() => {
+        if (state.hoveredStep === stepNumber) setHoveredStep(null);
+      }, 900);
+    }
+
+    // =========================================================================
+    // ResizeObserver & Image Load Projection (zero animation replay)
+    // =========================================================================
+    const notebookImg = document.getElementById("notebook-img");
+    notebookImg.addEventListener("load", () => {
+      if (state.diagnosis) {
+        projectSvgAnnotations(!state.hasAnimatedRootOval);
+        state.hasAnimatedRootOval = true;
+      }
+    });
+
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(() => {
+        if (state.diagnosis) {
+          projectSvgAnnotations(false);
+        }
+      });
+      ro.observe(notebookImg);
+    }
+
+    window.addEventListener("resize", () => {
+      if (state.diagnosis) {
+        projectSvgAnnotations(false);
+      }
+    });
+
+    window.addEventListener("load", () => {
+      if (state.diagnosis) {
+        renderDiagnosisUI({ preserveInputs: true });
+      }
+    });
+  </script>
+</body>
+</html>
