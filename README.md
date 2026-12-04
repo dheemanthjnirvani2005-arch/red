@@ -4,7 +4,7 @@
 
 ## Demo
 
-- **4-Minute Walkthrough Video:** `<ADD_DEMO_VIDEO_LINK_HERE>`
+- **4-Minute Walkthrough Video:** 'https://youtu.be/04OkPJEySLk'
 ## Architecture Summary
 
 ```text
