@@ -18,7 +18,8 @@ from schemas import (
 
 load_dotenv()
 
-MODEL_NAME = "gemini-3.5-flash-lite"
+# Override with GEMINI_MODEL in .env (e.g. gemini-3.5-flash) without touching code.
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
 REQUEST_TIMEOUT_SECONDS = 25.0
 
 DIAGNOSIS_SYSTEM_PROMPT = """You are a strict, warm, experienced Indian CBSE Class 10 Mathematics teacher grading a student's handwritten notebook page with a red pen.
@@ -47,12 +48,11 @@ VERIFY_SYSTEM_PROMPT = """You are an Indian CBSE Class 10 Mathematics teacher ve
 
 You will receive JSON context containing:
 - `problem_statement_latex`: the math problem
-- `prior_correct_steps`: steps before this step that are valid
-- `original_broken_step`: what the student originally wrote (and the error type)
+- `prior_steps`: the valid/corrected steps leading up to this step (compare against the last step in `prior_steps`, or `problem_statement_latex` if `prior_steps` is empty)
+- `original_broken_step`: what the student originally wrote before fixing (may contain an inherited/root error)
 - `attempt_history`: previous wrong edits submitted by the student for this step
 - `student_input`: the student's new submission
-- `target_hint_level_if_wrong`: either 2 or 3 (determined authoritatively by the backend)
-- `unlocked_next_step`: the next step number if this step is fixed (or null)
+- `target_hint_level_if_wrong`: either 2 or 3 (ONLY use this if `student_input` is mathematically wrong)
 
 Follow these rules strictly:
 1. ANTI-SPOILER GUARDRAIL (Check FIRST):
@@ -60,16 +60,17 @@ Follow these rules strictly:
    - NEVER output the corrected equation, the missing sign/number/identity, or the final answer in `feedback`.
    - Write a calm, encouraging refusal in both `en` and `hinglish` redirecting the student's focus to the specific circled line.
 
-2. ALGEBRAIC EQUIVALENCE CHECK:
-   - Evaluate mathematical equivalence to a valid step at this position in the solution, NEVER exact string equality.
+2. ALGEBRAIC EQUIVALENCE CHECK (Think step-by-step FIRST in `reasoning`):
+   - First, simplify the previous valid step (`prior_steps[-1]`, or `problem_statement_latex` if `prior_steps` is empty) and simplify `student_input` independently to verify whether `student_input` is mathematically equivalent and makes valid forward progress.
+   - Evaluate mathematical equivalence, NEVER exact string equality or spacing. Treat `"x^2 - 2x -3 = 0"`, `"x^2 - 2x - 3 = 0"`, and `"x^2 - 2x + (-3) = 0"` as identical and valid.
    - Accept valid reorderings, equivalent fractions/decimals, unsimplified-but-correct intermediate forms, and ASCII notation (`x^2`, `sin^2(theta)`, `cosec^2(theta)`, `csc^2(theta)`, `*`, implied multiplication, leading `=` or without leading `=`).
-   - Make sure the student actually fixed the mathematical error rather than repeating the same wrong step.
+   - Make sure the student actually fixed the error rather than repeating `original_broken_step` (unless `original_broken_step` was only marked broken due to an earlier step that didn't actually change this step).
    - If mathematically valid (`is_correct = true`):
      - Set `resolved_latex` to clean KaTeX LaTeX (NO `$` wrappers) of the student's verified step.
      - Set `scaffold = null`.
      - Write a short, warm 1-line congratulatory `feedback` in `en` and `hinglish`.
 
-3. PEDAGOGICAL ESCALATION (when `is_correct = false` and `is_spoiler_request = false`):
+3. PEDAGOGICAL ESCALATION (ONLY when `is_correct = false` and `is_spoiler_request = false`):
    - Never reveal the corrected step or final answer.
    - If `target_hint_level_if_wrong == 2`:
      - Do NOT repeat the Level 1 hint. Give a concrete tiny-number counter-example or analogous micro-check that exposes the exact bug in `student_input` (max 2 sentences in `en` and `hinglish`).
@@ -86,6 +87,10 @@ Hinglish Style Guidelines:
 
 
 class _GeminiVerifyOutput(BaseModel):
+    reasoning: str = Field(
+        default="",
+        description="Brief step-by-step algebraic check comparing student_input against prior_steps[-1] before deciding is_correct.",
+    )
     is_correct: bool
     is_spoiler_request: bool = False
     feedback: BilingualText
@@ -344,6 +349,7 @@ async def verify_student_step(
                 response_mime_type="application/json",
                 response_schema=_GeminiVerifyOutput,
                 temperature=0.1,
+                thinking_config=types.ThinkingConfig(thinking_budget=1024),
             ),
         )
         if response.parsed is not None and isinstance(

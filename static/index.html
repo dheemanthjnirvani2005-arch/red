@@ -985,7 +985,9 @@
         } else if (rt.status === "inherited_error") {
           card.className =
             "step-card rounded-xl bg-zinc-50/90 border border-zinc-200 border-l-4 border-l-amber-600 border-dashed px-4 py-3 opacity-75 transition";
-          const rootNum = diag.root_error_step || 1;
+          // Point the lock at whichever step is currently blocking this one
+          // (the root error first, then each unlocked follow-through step in turn).
+          const rootNum = state.activeStep || diag.root_error_step || 1;
           const header = document.createElement("div");
           header.className = "flex items-center justify-between gap-2 mb-1.5";
           header.innerHTML = `
@@ -1215,6 +1217,11 @@
         const blankInputs = Array.from(
           document.querySelectorAll(`[data-blank-step="${stepNumber}"]`)
         );
+        const emptyBlank = blankInputs.find((b) => !b.value.trim());
+        if (emptyBlank) {
+          emptyBlank.focus();
+          return;
+        }
         rt.draftBlanks = blankInputs.map((b) => b.value);
         const parts = rt.scaffold.template_parts;
         let assembled = "";
@@ -1224,7 +1231,7 @@
             assembled += blankInputs[i].value.trim();
           }
         }
-        studentInput = assembled.trim();
+        studentInput = assembled.replace(/\s+/g, " ").trim();
       } else {
         const inp = document.getElementById(`step-input-${stepNumber}`);
         rt.draftInput = inp ? inp.value : rt.draftInput;
