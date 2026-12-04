@@ -5,9 +5,6 @@
 ## Demo
 
 - **4-Minute Walkthrough Video:** `<ADD_DEMO_VIDEO_LINK_HERE>`
-- **Screenshot:** `<ADD_SCREENSHOT: docs/screenshot.png>`
-- **Split-Screen Workspace:** Serves directly at `http://localhost:8000` with two pre-loaded Class 10 CBSE samples (`Sample 1: Quadratic Equation` and `Sample 2: Trigonometry Identity`) plus drag-and-drop photo upload.
-
 ## Architecture Summary
 
 ```text
